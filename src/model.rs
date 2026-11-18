@@ -6,8 +6,8 @@
 //! and the compiler refuses the request the API would have refused.
 //!
 //! The differences are not cosmetic. Thinking is always on for Opus 5.5,
-//! Fable 5.1, and Fable 5 and has no off state; Opus 5.5, Sonnet 5.5 and
-//! Fable 5.1 refuse forced tool choice. On Opus 4.8, "off" is an *omitted*
+//! Fable 5.2, Fable 5.1, and Fable 5 and has no off state; Opus 5.5, Sonnet 5.5,
+//! Fable 5.2 and Fable 5.1 refuse forced tool choice. On Opus 4.8, "off" is an *omitted*
 //! `thinking` field; on Opus 5 and Sonnet 5 an omitted field means thinking stays
 //! *on*, so off must be stated, and Sonnet 5.5 states it as `between_tools`.
 //! Where the accepted effort range depends on whether thinking is on, effort
@@ -83,7 +83,9 @@ impl Default for Temperature {
 /// field is meaningful (e.g. `CountRequest`, which ignores sampling/thinking).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelId {
-    /// `claude-fable-5-1`, the current frontier tier.
+    /// `claude-fable-5-2`, the current frontier tier.
+    Fable5_2,
+    /// `claude-fable-5-1`, the prior frontier tier.
     Fable5_1,
     /// `claude-fable-5`, the prior frontier tier.
     Fable5,
@@ -107,8 +109,10 @@ pub enum ModelId {
 
 /// Standard list price per million tokens (MTok), in US cents (e.g. 500 = $5.00).
 ///
-/// Cache reads are explicit because Fable 5.1's $0.25 rate is 2.5% of its base
-/// input price, while the other modeled models use the usual 10% rate. Batch,
+/// Cache reads are explicit because the rate is not one fraction of the base input
+/// price: Fable 5.2 and Fable 5.1 read at 2.5% of it ($0.20 and $0.25), Opus 5.5
+/// and Sonnet 5.5 at 5% ($0.20 and $0.10), and the other modeled models at the
+/// usual 10%. Batch,
 /// cache-write, promotional, and per-platform rates are not represented. A model
 /// priced by prompt length has one `Pricing` per length tier; see
 /// [`ModelId::price_per_mtok_for_prompt`].
@@ -218,6 +222,7 @@ impl ModelId {
     /// The `model` field value sent on the wire.
     pub fn api_id(self) -> &'static str {
         match self {
+            ModelId::Fable5_2 => "claude-fable-5-2",
             ModelId::Fable5_1 => "claude-fable-5-1",
             ModelId::Fable5 => "claude-fable-5",
             ModelId::Opus5_5 => "claude-opus-5-5",
@@ -239,7 +244,7 @@ impl ModelId {
     /// some platforms differ).
     pub fn min_cacheable_prefix_tokens(self) -> u32 {
         match self {
-            ModelId::Fable5_1 | ModelId::Fable5 => 512,
+            ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 512,
             ModelId::Opus5_5 | ModelId::Opus5 => 512,
             ModelId::Opus4_8 => 1_024,
             ModelId::Sonnet5_5 | ModelId::Haiku5_5 => 512,
@@ -252,7 +257,7 @@ impl ModelId {
     /// Total context-window size in tokens. Input and output share this budget.
     pub fn context_window_tokens(self) -> u32 {
         match self {
-            ModelId::Fable5_1 | ModelId::Fable5 => 1_000_000,
+            ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 1_000_000,
             ModelId::Opus5_5 | ModelId::Opus5 => 1_000_000,
             ModelId::Opus4_8 => 1_000_000,
             ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 1_000_000,
@@ -280,7 +285,8 @@ impl ModelId {
     /// for why that is a runtime refusal rather than a type error.
     pub fn accepts_mid_conversation_system_message(self) -> bool {
         match self {
-            ModelId::Fable5_1
+            ModelId::Fable5_2
+            | ModelId::Fable5_1
             | ModelId::Fable5
             | ModelId::Opus5_5
             | ModelId::Opus5
@@ -296,7 +302,15 @@ impl ModelId {
     /// The beta is a closed model list: Fable 5.1, Mythos 5.1, Opus 5.5, Opus 5,
     /// Sonnet 5.5, and Haiku 5.5. Mythos is not modeled by this crate.
     pub fn accepts_per_message_effort(self) -> bool {
-        matches!(self, ModelId::Fable5_1 | ModelId::Opus5_5 | ModelId::Opus5 | ModelId::Sonnet5_5 | ModelId::Haiku5_5)
+        matches!(
+            self,
+            ModelId::Fable5_2
+                | ModelId::Fable5_1
+                | ModelId::Opus5_5
+                | ModelId::Opus5
+                | ModelId::Sonnet5_5
+                | ModelId::Haiku5_5
+        )
     }
 
     /// Whether this model accepts `tool_choice` values that force a call.
@@ -306,7 +320,7 @@ impl ModelId {
     /// for this model`. Every other model carried here accepts the full
     /// tool-choice vocabulary.
     pub fn accepts_forced_tool_choice(self) -> bool {
-        !matches!(self, ModelId::Fable5_1 | ModelId::Opus5_5 | ModelId::Sonnet5_5)
+        !matches!(self, ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Opus5_5 | ModelId::Sonnet5_5)
     }
 
     /// Whether this model continues an assistant turn left open at the end of
@@ -328,7 +342,7 @@ impl ModelId {
     /// which this crate does not model.)
     pub fn max_output_tokens(self) -> u32 {
         match self {
-            ModelId::Fable5_1 | ModelId::Fable5 => 128_000,
+            ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 128_000,
             ModelId::Opus5_5 | ModelId::Opus5 => 128_000,
             ModelId::Opus4_8 => 128_000,
             ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 128_000,
@@ -341,7 +355,7 @@ impl ModelId {
     /// most extensive and reliable (per the Anthropic models docs).
     pub fn knowledge_cutoff(self) -> YearMonth {
         let (year, month) = match self {
-            ModelId::Fable5_1 => (2026, Month::June),
+            ModelId::Fable5_2 | ModelId::Fable5_1 => (2026, Month::June),
             ModelId::Fable5 => (2026, Month::January),
             ModelId::Opus5_5 => (2026, Month::June),
             ModelId::Opus5 => (2026, Month::May),
@@ -357,7 +371,7 @@ impl ModelId {
     /// Training data cutoff: the broader end of the training-data date range.
     pub fn training_cutoff(self) -> YearMonth {
         let (year, month) = match self {
-            ModelId::Fable5_1 => (2026, Month::June),
+            ModelId::Fable5_2 | ModelId::Fable5_1 => (2026, Month::June),
             ModelId::Fable5 => (2026, Month::January),
             ModelId::Opus5_5 => (2026, Month::June),
             ModelId::Opus5 => (2026, Month::May),
@@ -375,11 +389,13 @@ impl ModelId {
     /// has no such threshold (see [`Pricing`] for caveats).
     pub fn price_per_mtok(self) -> Pricing {
         let (input, cache_read_input, output) = match self {
+            ModelId::Fable5_2 => (800, 20, 4_000),
             ModelId::Fable5_1 => (1_000, 25, 5_000),
             ModelId::Fable5 => (1_000, 100, 5_000),
             ModelId::Opus5_5 => (400, 20, 2_000),
             ModelId::Opus5 | ModelId::Opus4_8 => (500, 50, 2_500),
-            ModelId::Sonnet5_5 | ModelId::Sonnet5 => (200, 20, 1_000),
+            ModelId::Sonnet5_5 => (200, 10, 1_000),
+            ModelId::Sonnet5 => (200, 20, 1_000),
             ModelId::Sonnet4_6 => (300, 30, 1_500),
             ModelId::Haiku5_5 => (10, 1, 50),
             ModelId::Haiku4_5 => (100, 10, 500),
@@ -434,6 +450,8 @@ impl ModelId {
 pub enum Model {
     /// Opus 5.5 and its parameters.
     Opus5_5(Opus5_5),
+    /// Fable 5.2 and its parameters.
+    Fable5_2(Fable5_2),
     /// Fable 5.1 and its parameters.
     Fable5_1(Fable5_1),
     /// Fable 5 and its parameters.
@@ -459,6 +477,7 @@ impl Model {
     pub fn id(&self) -> ModelId {
         match self {
             Model::Opus5_5(_) => ModelId::Opus5_5,
+            Model::Fable5_2(_) => ModelId::Fable5_2,
             Model::Fable5_1(_) => ModelId::Fable5_1,
             Model::Fable5(_) => ModelId::Fable5,
             Model::Opus5(_) => ModelId::Opus5,
@@ -487,6 +506,10 @@ impl Model {
     /// Opus 5.5 with its default parameters.
     pub fn opus_5_5() -> Opus5_5 {
         Opus5_5::default()
+    }
+    /// Fable 5.2 with its default parameters.
+    pub fn fable_5_2() -> Fable5_2 {
+        Fable5_2::default()
     }
     /// Fable 5.1 with its default parameters.
     pub fn fable_5_1() -> Fable5_1 {
@@ -529,6 +552,11 @@ impl Model {
 impl From<Opus5_5> for Model {
     fn from(p: Opus5_5) -> Self {
         Model::Opus5_5(p)
+    }
+}
+impl From<Fable5_2> for Model {
+    fn from(p: Fable5_2) -> Self {
+        Model::Fable5_2(p)
     }
 }
 impl From<Fable5_1> for Model {
@@ -582,10 +610,10 @@ impl From<Haiku4_5> for Model {
 mod opus_5_5;
 pub use opus_5_5::{Opus5_5, Opus5_5Effort};
 
-// ── Fable 5.1 ────────────────────────────────────────────────────────────────
+// ── Fable 5.2 and Fable 5.1 ──────────────────────────────────────────────────
 
 mod fable;
-pub use fable::{Fable5_1, Fable5_1Effort};
+pub use fable::{Fable5_1, Fable5_1Effort, Fable5_2, Fable5_2Effort};
 
 // ── Fable 5 ──────────────────────────────────────────────────────────────────
 // Frontier tier. No sampling (temperature/top_p/top_k rejected). Thinking is

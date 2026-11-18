@@ -97,6 +97,61 @@ fn fable_5_1_supports_every_documented_effort_and_summary_visibility() {
 }
 
 #[test]
+fn fable_5_2_default_and_constants() {
+    let v = req(Model::fable_5_2());
+    assert_eq!(v["model"], "claude-fable-5-2");
+    assert_eq!(v["thinking"], serde_json::json!({"type": "adaptive", "display": "omitted"}));
+    assert_eq!(v["output_config"]["effort"], "high");
+    assert!(v.get("temperature").is_none());
+
+    let id = ModelId::Fable5_2;
+    assert_eq!(id.context_window_tokens(), 1_000_000);
+    assert_eq!(id.max_output_tokens(), 128_000);
+    assert_eq!(id.min_cacheable_prefix_tokens(), 512);
+    assert_eq!(id.knowledge_cutoff(), YearMonth::new(2026, Month::June));
+    assert_eq!(id.training_cutoff(), YearMonth::new(2026, Month::June));
+    assert_eq!(
+        id.price_per_mtok(),
+        Pricing { input_cents_per_mtok: 800, cache_read_input_cents_per_mtok: 20, output_cents_per_mtok: 4_000 }
+    );
+    assert!(id.accepts_mid_conversation_system_message());
+    assert!(id.accepts_per_message_effort());
+    assert!(!id.accepts_forced_tool_choice());
+    assert!(!id.accepts_prefill());
+}
+
+#[test]
+fn fable_5_2_supports_every_documented_effort_and_summary_visibility() {
+    for (effort, name) in [
+        (Fable5_2Effort::Low, "low"),
+        (Fable5_2Effort::Medium, "medium"),
+        (Fable5_2Effort::High, "high"),
+        (Fable5_2Effort::Xhigh, "xhigh"),
+        (Fable5_2Effort::Max, "max"),
+    ] {
+        let v = req(Model::fable_5_2().with_display(ThinkingDisplayWithUpdates::Summarized).with_effort(effort));
+        assert_eq!(v["thinking"]["display"], "summarized");
+        assert_eq!(v["output_config"]["effort"], name);
+    }
+}
+
+#[test]
+fn fable_5_2_updates_and_binding_serialize_inside_thinking() {
+    let ctx = Context::new(Opening::None);
+    let request = Request::new(&ctx, Model::fable_5_2().with_display(ThinkingDisplayWithUpdates::Updates), 16)
+        .unwrap()
+        .with_prefix_mismatch_behavior(PrefixMismatchBehavior::DropBlock)
+        .unwrap();
+    assert_eq!(
+        request.required_beta_features().collect::<Vec<_>>(),
+        vec![BetaFeature::ThinkingDisplayUpdates, BetaFeature::ThinkingBindingControls]
+    );
+    let value = serde_json::to_value(request).unwrap();
+    assert_eq!(value["thinking"]["display"], "updates");
+    assert_eq!(value["thinking"]["block_binding"]["prefix_mismatch_behavior"], "drop_block");
+}
+
+#[test]
 fn fable_5_1_updates_and_binding_serialize_inside_thinking() {
     let ctx = Context::new(Opening::None);
     let request = Request::new(&ctx, Model::fable_5_1().with_display(ThinkingDisplayWithUpdates::Updates), 16)
@@ -113,6 +168,7 @@ fn binding_controls_serialize_on_every_enabled_thinking_shape() {
     let ctx = Context::new(Opening::None);
     let models: Vec<(Model, u32)> = vec![
         (Model::opus_5_5().into(), 16),
+        (Model::fable_5_2().into(), 16),
         (Model::fable_5_1().into(), 16),
         (Model::fable_5().into(), 16),
         (Model::opus_5().into(), 16),
@@ -248,58 +304,34 @@ fn beta_features_are_inferred_once_in_wire_order() {
     );
 }
 
+/// A fresh copy of each model that refuses a forced tool call: `Model` is not
+/// `Clone`, so every use below builds its own.
+fn refusing_forced_tool_choice(id: ModelId) -> Model {
+    match id {
+        ModelId::Opus5_5 => Model::from(Model::opus_5_5()),
+        ModelId::Sonnet5_5 => Model::from(Model::sonnet_5_5()),
+        ModelId::Fable5_2 => Model::from(Model::fable_5_2()),
+        ModelId::Fable5_1 => Model::from(Model::fable_5_1()),
+        _ => unreachable!("{id:?} accepts a forced tool call"),
+    }
+}
+
 #[test]
 fn always_on_models_refuse_forced_tool_choice_before_serialization() {
     let ctx = Context::new(Opening::None);
-    for model in [Model::from(Model::opus_5_5()), Model::from(Model::sonnet_5_5()), Model::from(Model::fable_5_1())] {
-        let id = model.id();
+    for id in [ModelId::Opus5_5, ModelId::Sonnet5_5, ModelId::Fable5_2, ModelId::Fable5_1] {
+        assert!(!id.accepts_forced_tool_choice());
         for choice in [ToolChoice::any(), ToolChoice::tool("read")] {
-            let error = Request::new(
-                &ctx,
-                match id {
-                    ModelId::Opus5_5 => Model::from(Model::opus_5_5()),
-                    ModelId::Sonnet5_5 => Model::from(Model::sonnet_5_5()),
-                    ModelId::Fable5_1 => Model::from(Model::fable_5_1()),
-                    _ => unreachable!(),
-                },
-                16,
-            )
-            .unwrap()
-            .with_tool_choice(choice)
-            .err()
-            .unwrap();
+            let error = Request::new(&ctx, refusing_forced_tool_choice(id), 16)
+                .unwrap()
+                .with_tool_choice(choice)
+                .err()
+                .unwrap();
             assert!(matches!(error, RequestError::ForcedToolChoiceUnsupported { model, .. } if model == id));
         }
-        assert!(
-            Request::new(
-                &ctx,
-                match id {
-                    ModelId::Opus5_5 => Model::from(Model::opus_5_5()),
-                    ModelId::Sonnet5_5 => Model::from(Model::sonnet_5_5()),
-                    ModelId::Fable5_1 => Model::from(Model::fable_5_1()),
-                    _ => unreachable!(),
-                },
-                16
-            )
-            .unwrap()
-            .with_tool_choice(ToolChoice::auto())
-            .is_ok()
-        );
-        assert!(
-            Request::new(
-                &ctx,
-                match id {
-                    ModelId::Opus5_5 => Model::from(Model::opus_5_5()),
-                    ModelId::Sonnet5_5 => Model::from(Model::sonnet_5_5()),
-                    ModelId::Fable5_1 => Model::from(Model::fable_5_1()),
-                    _ => unreachable!(),
-                },
-                16
-            )
-            .unwrap()
-            .with_tool_choice(ToolChoice::none())
-            .is_ok()
-        );
+        for allowed in [ToolChoice::auto(), ToolChoice::none()] {
+            assert!(Request::new(&ctx, refusing_forced_tool_choice(id), 16).unwrap().with_tool_choice(allowed).is_ok());
+        }
     }
     assert!(Request::new(&ctx, Model::fable_5(), 16).unwrap().with_tool_choice(ToolChoice::any()).is_ok());
 }
@@ -587,7 +619,7 @@ fn haiku_5_5_is_priced_by_prompt_length() {
     assert_eq!(id.price_per_mtok_for_prompt(0), short);
     assert_eq!(id.price_per_mtok_for_prompt(100_000), short, "up to 100,000 tokens is the short tier");
     assert_eq!(id.price_per_mtok_for_prompt(100_001), long);
-    for id in [ModelId::Sonnet5_5, ModelId::Haiku4_5, ModelId::Fable5_1] {
+    for id in [ModelId::Sonnet5_5, ModelId::Haiku4_5, ModelId::Fable5_2, ModelId::Fable5_1] {
         assert_eq!(id.long_prompt_threshold_tokens(), None);
         assert_eq!(id.price_per_mtok_for_prompt(900_000), id.price_per_mtok(), "{id:?} has one tier");
     }
@@ -614,7 +646,12 @@ fn model_constants() {
     assert_eq!(ModelId::Sonnet5_5.max_output_tokens(), 128_000);
     assert_eq!(ModelId::Sonnet5_5.knowledge_cutoff(), YearMonth::new(2026, Month::June));
     assert_eq!(ModelId::Sonnet5_5.training_cutoff(), YearMonth::new(2026, Month::June));
-    assert_eq!(ModelId::Sonnet5_5.price_per_mtok(), ModelId::Sonnet5.price_per_mtok());
+    // Sonnet 5.5 reads its cache at 5% of the base input price where Sonnet 5 reads at
+    // 10%, so the two share an input and an output rate and not a cache-read rate.
+    assert_eq!(
+        ModelId::Sonnet5_5.price_per_mtok(),
+        Pricing { input_cents_per_mtok: 200, cache_read_input_cents_per_mtok: 10, output_cents_per_mtok: 1_000 }
+    );
     assert!(ModelId::Sonnet5_5.accepts_mid_conversation_system_message());
     assert!(ModelId::Sonnet5_5.accepts_per_message_effort());
     assert!(!ModelId::Sonnet5_5.accepts_forced_tool_choice());

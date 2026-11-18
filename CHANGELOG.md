@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.21.0
+
+- Claude Fable 5.2 is now a first-party model: `Model::fable_5_2`, `Fable5_2`,
+  `Fable5_2Effort` and `ModelId::Fable5_2`. The emitted model ID is
+  `claude-fable-5-2`. It is a type of its own, though it agrees with Fable 5.1 on
+  every wire fact measured on 2026-11-18, so a later divergence widens nothing:
+  adaptive thinking is always on (`disabled`, `between_tools`, `enabled` with a
+  budget and `temperature` all answer a 400), the five effort levels are
+  accepted, forced `tool_choice` (`any` and a named tool) is refused with `type
+  "tool" and "any" are not supported for this model`, an assistant turn left open
+  at the end is refused as on every model but Haiku 4.5, and a mid-conversation
+  system message is accepted.
+- Documented facts sit beside the other models: 1M-token context, 128K maximum
+  output, 512-token cache minimum (measured the same day: a 501-token prefix
+  wrote nothing, a 515-token prefix wrote an entry), June 2026 knowledge and
+  training cutoffs, and $8, $0.20 and $40 per million input, cache-read and
+  output tokens. Its cache read is 2.5% of the input price, the rate Fable 5.1
+  already had at $0.25.
+- `PromptCache` renders Fable 5.2's effort and thinking mode after every
+  cacheable position, as for Fable 5.1, measured first-party on 2026-11-18: with a
+  system prompt cached, a request at `low`, `max` or `xhigh` effort and with
+  `summarized` display read the entry the first request wrote.
+- The cache-read price of Sonnet 5.5 is corrected from $0.20 to $0.10 per
+  million tokens, 5% of its $2 input price, as the pricing page states. The
+  entry had been copied from Sonnet 5, whose rate is the usual 10%.
+  `ModelId::price_per_mtok` answers differently for `Sonnet5_5` only in
+  `cache_read_input_cents_per_mtok`.
+- The README names Haiku 5.5, which 0.18.0 modeled without listing it, and
+  lists the request parameters and models the API serves that the crate does not
+  yet cover.
+- The live suite covers Fable 5.2 as it covers Fable 5.1: the summarized `xhigh`
+  call, the five inferred beta headers, the rejected disabled thinking,
+  temperature and forced tool choice, the headers each beta control requires, and
+  the refused prefill.
+
 ## 0.20.0
 
 - `prompt_cache::Digest` is public: the key an entry is found by, opaque,

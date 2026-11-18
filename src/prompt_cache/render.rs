@@ -46,7 +46,7 @@ enum ConfigurationLevel {
 fn configuration_levels(model: ModelId) -> (ConfigurationLevel, ConfigurationLevel) {
     use ConfigurationLevel::{AfterPrefix, BeforeMessages, BeforeTools};
     match model {
-        ModelId::Opus5_5 | ModelId::Fable5_1 => (AfterPrefix, AfterPrefix),
+        ModelId::Opus5_5 | ModelId::Fable5_2 | ModelId::Fable5_1 => (AfterPrefix, AfterPrefix),
         ModelId::Sonnet5_5 | ModelId::Haiku5_5 => (BeforeTools, AfterPrefix),
         ModelId::Haiku4_5 => (BeforeMessages, BeforeMessages),
         ModelId::Fable5 | ModelId::Opus5 | ModelId::Opus4_8 | ModelId::Sonnet5 | ModelId::Sonnet4_6 => {

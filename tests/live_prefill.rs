@@ -52,6 +52,7 @@ fn live_prefill_is_accepted_exactly_where_the_model_says() {
         return;
     };
     let models: Vec<Model> = vec![
+        Model::fable_5_2().into(),
         Model::fable_5_1().into(),
         Model::fable_5().into(),
         Model::opus_5_5().into(),
