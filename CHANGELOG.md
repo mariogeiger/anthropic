@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.1
+
+- `Usage` reads a field sent as `null` as nothing counted, as it already read an
+  absent one. The API's schema marks most of these fields nullable, and a
+  gateway measured on 2026-12-15 sends `"output_tokens_details": null` and
+  `"server_tool_use": null` in every `message_start`; until now that failed the
+  whole `usage` object, and with it the stream. This covers every counter and
+  every nested object (`cache_creation`, `output_tokens_details`,
+  `server_tool_use`), and the captured stream is kept as
+  `tests/captured/null-usage-objects.sse`.
+
 ## 0.21.0
 
 - Claude Fable 5.2 is now a first-party model: `Model::fable_5_2`, `Fable5_2`,

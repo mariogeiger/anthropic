@@ -25,6 +25,17 @@ fn deserialize_served_tier<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Ser
     Ok(Option::<String>::deserialize(d)?.as_deref().and_then(ServedTier::from_str))
 }
 
+/// A counter or object sent as `null`, read as the default it stands for.
+///
+/// The API's schema marks most of these fields nullable, and `null` says what
+/// absence says: nothing of that kind. `#[serde(default)]` covers only the
+/// absent field, so without this a gateway that writes
+/// `"output_tokens_details": null` where nothing was counted would fail the
+/// whole `usage` object, and with it the stream, over a count of zero.
+fn null_as_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
 /// Cache writes split by time-to-live.
 ///
 /// Anthropic documents this object's fields as summing to
@@ -36,8 +47,10 @@ fn deserialize_served_tier<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Ser
 #[serde(default)]
 pub struct CacheCreation {
     /// Tokens written to a 5-minute cache entry, billed at 1.25× base input.
+    #[serde(deserialize_with = "null_as_default")]
     pub ephemeral_5m_input_tokens: u64,
     /// Tokens written to a 1-hour cache entry, billed at 2× base input.
+    #[serde(deserialize_with = "null_as_default")]
     pub ephemeral_1h_input_tokens: u64,
 }
 
@@ -58,16 +71,19 @@ impl CacheCreation {
 ///
 /// Every field defaults to zero, because the API sends different subsets of
 /// this object at different points of a stream and an absent counter means
-/// "nothing of that kind", never "unknown". Unrecognized fields are ignored, so
-/// a count Anthropic adds later cannot break decoding.
+/// "nothing of that kind", never "unknown". A field sent as `null` means the
+/// same. Unrecognized fields are ignored, so a count Anthropic adds later
+/// cannot break decoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(default)]
 pub struct Usage {
     /// Input tokens that were neither read from nor written to the cache —
     /// everything after the last cache breakpoint. Billed at the base input
     /// rate. See [`Self::total_input_tokens`] for the whole input.
+    #[serde(deserialize_with = "null_as_default")]
     pub input_tokens: u64,
     /// Tokens generated, thinking included.
+    #[serde(deserialize_with = "null_as_default")]
     pub output_tokens: u64,
     /// Input tokens served from a cache entry an earlier request wrote, billed
     /// at the selected model's cache-read rate, which is below the usual 10% of
@@ -76,17 +92,22 @@ pub struct Usage {
     /// Zero here *and* in [`Self::cache_creation_input_tokens`] means nothing
     /// was cached at all. The likeliest cause is a cached prefix shorter than
     /// the model's minimum, which the API accepts in silence.
+    #[serde(deserialize_with = "null_as_default")]
     pub cache_read_input_tokens: u64,
     /// Input tokens written to a new cache entry, billed above the base input
     /// rate. Equals [`CacheCreation::total`].
+    #[serde(deserialize_with = "null_as_default")]
     pub cache_creation_input_tokens: u64,
     /// The same writes split by TTL.
+    #[serde(deserialize_with = "null_as_default")]
     pub cache_creation: CacheCreation,
     /// How much of [`Self::output_tokens`] went on thinking, where the API
     /// reports it.
+    #[serde(deserialize_with = "null_as_default")]
     pub output_tokens_details: OutputTokensDetails,
     /// How many server-side tool calls the request made, which are billed per
     /// call rather than per token.
+    #[serde(deserialize_with = "null_as_default")]
     pub server_tool_use: ServerToolUsage,
     /// Which tier actually served the request.
     ///
@@ -104,6 +125,7 @@ pub struct Usage {
 #[serde(default)]
 pub struct OutputTokensDetails {
     /// Tokens spent thinking, already counted in [`Usage::output_tokens`].
+    #[serde(deserialize_with = "null_as_default")]
     pub thinking_tokens: u64,
 }
 
@@ -116,8 +138,10 @@ pub struct OutputTokensDetails {
 #[serde(default)]
 pub struct ServerToolUsage {
     /// How many times the server ran a web search.
+    #[serde(deserialize_with = "null_as_default")]
     pub web_search_requests: u64,
     /// How many times the server fetched a URL.
+    #[serde(deserialize_with = "null_as_default")]
     pub web_fetch_requests: u64,
 }
 
@@ -212,6 +236,19 @@ mod tests {
         assert_eq!(usage.total_input_tokens(), 1_079, "36 uncached + 1043 written");
         assert!(usage.cache_creation_is_consistent());
         assert_eq!(usage.cache_hit_rate(), Some(0.0), "a write is not yet a read");
+    }
+
+    /// Every counter and object the schema marks nullable reads `null` as
+    /// nothing counted, exactly as it reads an absent field.
+    #[test]
+    fn null_fields_read_as_nothing_counted() {
+        let usage: Usage = serde_json::from_value(json!({
+            "input_tokens": null, "output_tokens": 8, "output_tokens_details": null,
+            "cache_creation_input_tokens": null, "cache_read_input_tokens": null,
+            "cache_creation": null, "server_tool_use": null, "service_tier": null
+        }))
+        .unwrap();
+        assert_eq!(usage, Usage { output_tokens: 8, ..Usage::default() });
     }
 
     /// The same prompt sent twice: the second request read the identical 1043

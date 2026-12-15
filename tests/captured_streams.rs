@@ -22,6 +22,11 @@
 // tool loop with `between_tools`, and the refusal of a benign request that asked
 // for a paragraph explaining the model's reasoning before each tool call.
 //
+// `null-usage-objects.sse` was saved on 2026-12-15 from a second gateway, which
+// sends `output_tokens_details` and `server_tool_use` as `null` in the
+// `message_start` usage; only the model identifier was rewritten and the
+// gateway's routing field removed.
+//
 // The trimmed files had long runs of `thinking_delta` and `text_delta` frames
 // cut to the first few per block, and signature values cut to their first 40
 // characters. No frame kind, field, or ordering was changed.
@@ -35,7 +40,7 @@ use anthropic::stream::StreamEvent;
 use anthropic::values::StopReason;
 
 /// Every captured stream, for the properties that hold of all of them.
-const STREAMS: [&str; 8] = [
+const STREAMS: [&str; 9] = [
     TOOL_USE,
     THINKING_SUMMARIZED,
     THINKING_OMITTED,
@@ -44,6 +49,7 @@ const STREAMS: [&str; 8] = [
     CITATIONS,
     FABLE_BINDING,
     SONNET_BETWEEN_TOOLS,
+    NULL_USAGE_OBJECTS,
 ];
 
 /// Feeds every `data:` line of a captured body into an accumulator.
@@ -68,6 +74,7 @@ const FABLE_DROPPED: &str = include_str!("captured/fable-5-1-thinking-dropped.js
 const RESPONSE: &str = include_str!("captured/response.json");
 const SONNET_BETWEEN_TOOLS: &str = include_str!("captured/sonnet-5-5-between-tools.sse");
 const SONNET_REFUSAL: &str = include_str!("captured/sonnet-5-5-refusal.json");
+const NULL_USAGE_OBJECTS: &str = include_str!("captured/null-usage-objects.sse");
 
 /// With `between_tools` the model does not think before responding, yet the
 /// progress update it writes between tool calls arrives as a signed thinking
@@ -166,6 +173,20 @@ fn a_captured_cited_stream_grounds_its_text_in_the_document() {
     // The second citation grounds the daytime claim, in the same document.
     assert_eq!(cited[1][0].cited_text(), Some("The sky is blue during the day. "));
     assert_eq!(cited[1][0].kind(), "char_location");
+}
+
+/// Usage objects sent as `null` read as nothing counted, so the stream settles
+/// and the later frame's counts are kept.
+#[test]
+fn a_captured_stream_with_null_usage_objects_settles() {
+    let settled = accumulate(NULL_USAGE_OBJECTS).settle().unwrap();
+
+    assert_eq!(settled.stop_reason(), Some(StopReason::EndTurn));
+    assert_eq!(settled.text(), "No, 1001 is not prime, because it factors as 7 × 11 × 13.");
+    assert_eq!(settled.usage.input_tokens, 22);
+    assert_eq!(settled.usage.output_tokens, 29);
+    assert_eq!(settled.usage.output_tokens_details.thinking_tokens, 0);
+    assert_eq!(settled.usage.server_tool_use.web_search_requests, 0);
 }
 
 /// A forced tool call, settled from the real stream. The input arrived in six
