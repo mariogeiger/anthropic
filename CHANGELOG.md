@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.22.0
+
+- Claude Opus 5.6 and Claude Sonnet 5.6 are now first-class models:
+  `Model::opus_5_6`, `Opus5_6`, `Opus5_6Effort`, `ModelId::Opus5_6`
+  (`claude-opus-5-6`), and `Model::sonnet_5_6`, `Sonnet5_6`, `Sonnet5_6Effort`,
+  `ModelId::Sonnet5_6` (`claude-sonnet-5-6`). Each is a type of its own.
+- On both models, adaptive thinking is always on with `medium` default effort
+  (unlike Sonnet 5.5, whose default effort was `high` and which accepted
+  `between_tools` to turn up-front thinking off): `disabled`, `between_tools`,
+  legacy budgeted `enabled`, and sampling parameters (`temperature`, `top_p`,
+  `top_k`) all answer a 400, measured first-party on 2026-12-22. Both accept
+  all five effort levels, `omitted`, `summarized` and `updates` display,
+  mid-conversation system messages, per-message effort, and all five inferred
+  beta headers; both refuse forced `tool_choice` (`any` and a named tool) and
+  assistant prefill.
+- Documented facts sit beside the other models: 1M-token context, 128K maximum
+  output, 512-token cache minimum (measured the same day on both models: a
+  506-token system prompt wrote nothing, a 527-token prompt wrote an entry),
+  October 2026 knowledge and training cutoffs, and list prices of $4, $0.20 and
+  $20 per MTok for Opus 5.6 and $2, $0.10 and $10 per MTok for Sonnet 5.6 (both
+  at 5% cache read).
+- `PromptCache` renders effort and thinking mode after every cacheable position
+  on both Opus 5.6 and Sonnet 5.6, measured first-party on 2026-12-22: with a
+  system prompt cached, switching effort from `low` to `max` or `xhigh` and
+  switching display to `summarized` read the entry the first request wrote.
+- `StopReason::SchemaEnforcementFailed` (`schema_enforcement_failed`) and
+  `RefusalCategory::Cryptanalysis` (`cryptanalysis`) join the inbound
+  vocabularies for responses from models later than Claude 5.5.
+- `Fable5` and `Fable5Effort` move into `model::fable` with no public path
+  change, keeping `src/model.rs` under 1,000 lines.
+- The live suite covers Opus 5.6 and Sonnet 5.6 in `tests/live_5_6.rs` and
+  `tests/live_prefill.rs`.
+
 ## 0.21.1
 
 - `Usage` reads a field sent as `null` as nothing counted, as it already read an

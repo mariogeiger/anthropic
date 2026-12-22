@@ -1,7 +1,8 @@
-//! Claude Fable 5.2 and Fable 5.1 parameters and their always-on thinking controls.
+//! Claude Fable 5.2, Fable 5.1, and Fable 5 parameters and their always-on
+//! thinking controls.
 
-use super::Fable5Effort;
 use crate::ThinkingDisplayWithUpdates;
+use crate::values::api_enum;
 
 /// Fable 5.2's per-call parameters.
 ///
@@ -96,3 +97,66 @@ impl Fable5_1 {
 
 /// Fable 5.1 accepts the same five effort levels as Fable 5.
 pub type Fable5_1Effort = Fable5Effort;
+
+// Frontier tier. No sampling (temperature/top_p/top_k rejected). Thinking is
+// always on: `{type: "disabled"}` and legacy `{type: "enabled", budget_tokens}`
+// both 400, so unlike Opus 4.8 there is no "off" state — the only knob is
+// `display`. Depth is controlled by `output_config.effort` (low..=max, incl.
+// xhigh). `display` defaults to `Omitted` (blocks stream, text empty).
+
+/// Fable 5's per-call parameters.
+///
+/// Thinking is always on: both `{type: "disabled"}` and the legacy fixed-budget
+/// form are refused, so unlike Opus 4.8 there is no off state to express. Depth is
+/// [`Fable5Effort`]; visibility is `display`.
+pub struct Fable5 {
+    /// Whether reasoning text is sent back. `Omitted` by default.
+    pub display: ThinkingDisplayWithUpdates,
+    /// How much thinking to spend.
+    pub effort: Fable5Effort,
+}
+
+impl Default for Fable5 {
+    fn default() -> Self {
+        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Fable5Effort::High }
+    }
+}
+
+impl Fable5 {
+    /// The default parameters.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets how much thinking to spend.
+    pub fn with_effort(mut self, effort: Fable5Effort) -> Self {
+        self.effort = effort;
+        self
+    }
+
+    /// Set the thinking summary visibility. Thinking can't be turned off on
+    /// Fable 5; pass `Summarized` for visible reasoning text, `Omitted` (default)
+    /// for empty thinking blocks.
+    pub fn with_display(mut self, display: ThinkingDisplayWithUpdates) -> Self {
+        self.display = display;
+        self
+    }
+}
+
+api_enum! {
+    /// How much thinking Fable 5 spends, as `output_config.effort`. The full
+    /// Opus-tier range: thinking cannot be turned off on this model, so effort is
+    /// the only depth control it has.
+    Fable5Effort {
+        /// The least thinking.
+        Low => "low",
+        /// Between `low` and `high`.
+        Medium => "medium",
+        /// The documented default.
+        High => "high",
+        /// Above `high`. Opus-tier and Fable only; Sonnet 4.6 rejects it.
+        Xhigh => "xhigh",
+        /// The most thinking.
+        Max => "max",
+    }
+}

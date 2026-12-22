@@ -168,8 +168,8 @@ api_enum! {
         /// on Sonnet 4.6.
         Enabled => "enabled",
         /// The adaptive form, where the model chooses how much to think.
-        /// Emitted for Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8, Sonnet 5.5,
-        /// and Sonnet 5.
+        /// Emitted for Fable 5.2, Fable 5.1, Fable 5, Opus 5.6, Opus 5.5,
+        /// Opus 5, Opus 4.8, Sonnet 5.6, Sonnet 5.5, Sonnet 5, and Haiku 5.5.
         Adaptive => "adaptive",
         /// The explicit off form. Needed where an omitted `thinking` field would
         /// instead leave adaptive thinking on, as on Opus 5 and Sonnet 5.
@@ -197,7 +197,8 @@ api_enum! {
 
 api_enum! {
     /// The `thinking.display` vocabulary of models that accept progress updates:
-    /// Fable 5.1, Fable 5, Opus 5.5 and Sonnet 5.5.
+    /// Fable 5.2, Fable 5.1, Fable 5, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5,
+    /// and Haiku 5.5.
     ///
     /// A separate type rather than a third [`ThinkingDisplay`] value, because
     /// every other model refuses `updates`; the type keeps it off them. `Updates`
@@ -244,6 +245,10 @@ api_enum! {
         Refusal => "refusal",
         /// The conversation outgrew the model's context window.
         ModelContextWindowExceeded => "model_context_window_exceeded",
+        /// Structured output or strict tool use never matched the schema.
+        /// Emitted on models later than Claude 5.5; discard the response and do
+        /// not run its tool calls.
+        SchemaEnforcementFailed => "schema_enforcement_failed",
     }
 }
 
@@ -403,6 +408,9 @@ api_enum! {
     RefusalCategory {
         /// Could enable cyber harm. Benign security work can trigger it.
         Cyber => "cyber",
+        /// Could assist breaking deployed cryptography, including benign math
+        /// and theoretical computer science research.
+        Cryptanalysis => "cryptanalysis",
         /// Could enable biological harm. Benign life-sciences work can trigger it.
         Bio => "bio",
         /// Could assist development of competing models, which Anthropic's
@@ -514,13 +522,31 @@ mod tests {
             StopReason::PauseTurn,
             StopReason::Refusal,
             StopReason::ModelContextWindowExceeded,
+            StopReason::SchemaEnforcementFailed,
         ] {
             assert_eq!(StopReason::from_str(r.as_str()), Some(r));
         }
         // The variant added for Sonnet 4.5+ / Opus 4.5+ / Haiku 4.5 — the tiers
         // this crate models all emit it by default.
         assert_eq!(StopReason::from_str("model_context_window_exceeded"), Some(StopReason::ModelContextWindowExceeded));
+        assert_eq!(StopReason::from_str("schema_enforcement_failed"), Some(StopReason::SchemaEnforcementFailed));
         assert_eq!(StopReason::from_str("not_a_stop_reason"), None);
+    }
+
+    #[test]
+    fn refusal_category_roundtrips() {
+        for category in [
+            RefusalCategory::Cyber,
+            RefusalCategory::Cryptanalysis,
+            RefusalCategory::Bio,
+            RefusalCategory::FrontierLlm,
+            RefusalCategory::ReasoningExtraction,
+            RefusalCategory::GeneralHarms,
+        ] {
+            assert_eq!(RefusalCategory::from_str(category.as_str()), Some(category));
+        }
+        assert_eq!(RefusalCategory::from_str("cryptanalysis"), Some(RefusalCategory::Cryptanalysis));
+        assert_eq!(RefusalCategory::from_str("unknown"), None);
     }
 
     #[test]

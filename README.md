@@ -4,7 +4,7 @@ Rust bindings for the [Anthropic Messages API](https://docs.anthropic.com/en/api
 
 Bring your own HTTP client. This crate hands you a `Serialize` request body and decodes what comes back: a streaming decoder, a response decoder, and the usage counts that prove your prompt cache is working.
 
-Currently modeled: `claude-fable-5-2`, `claude-opus-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-haiku-5-5`, `claude-haiku-4-5`.
+Currently modeled: `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-haiku-5-5`, `claude-haiku-4-5`.
 
 ## What the types make impossible
 
@@ -12,7 +12,7 @@ Currently modeled: `claude-fable-5-2`, `claude-opus-5-5`, `claude-fable-5-1`, `c
 - **A new server event cannot break the decoder.** Anthropic's versioning policy permits new event types. An unknown event, block kind, or delta kind is a variant that means *ignore me*, never an error. A frame that contradicts the schema still is one.
 - **A silent cache failure cannot hide.** A cached prefix below the model's minimum caches nothing and returns no error. `Usage::cache_hit_rate` is how you notice. Merging usage across frames is a pointwise maximum, so a later frame that reports fewer fields cannot zero the cache counts an earlier one gave you.
 - **A stop reason cannot be mistaken for the end of a stream.** `message_delta` carries `stop_reason` but is not terminal; only `message_stop` and `error` are. A stream cut off in between fails to settle and says the stop reason had already arrived.
-- **A parameter a model rejects does not exist on that model's type.** Opus 5.5, Fable 5.2 and Fable 5.1 have no thinking-off or temperature method; Sonnet 4.6 has no `xhigh` effort; Opus 5 with thinking off and Sonnet 5.5 thinking `between_tools` and Haiku 5.5 thinking `disabled` have no `xhigh` or `max`; Sonnet 5.5 has no `disabled` thinking; Haiku 4.5 has no effort at all and Haiku 5.5 has no temperature. For the request-level relation, `Request::with_tool_choice` rejects forced calls on Opus 5.5, Sonnet 5.5, Fable 5.2 and Fable 5.1 before serialization.
+- **A parameter a model rejects does not exist on that model's type.** Opus 5.6, Sonnet 5.6, Opus 5.5, Fable 5.2 and Fable 5.1 have no thinking-off or temperature method; Sonnet 4.6 has no `xhigh` effort; Opus 5 with thinking off and Sonnet 5.5 thinking `between_tools` and Haiku 5.5 thinking `disabled` have no `xhigh` or `max`; Sonnet 5.5 has no `disabled` thinking and Sonnet 5.6 has neither `disabled` nor `between_tools`; Haiku 4.5 has no effort at all and Haiku 5.5 has no temperature. For the request-level relation, `Request::with_tool_choice` rejects forced calls on Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Fable 5.2 and Fable 5.1 before serialization.
 - **A beta field cannot silently lose its header.** `Request::required_beta_features` derives the exact `anthropic-beta` values from system messages and thinking controls, including combinations of several betas. `CountRequest` does the same for its shared conversation.
 - **System-message shapes cannot bleed into each other.** Persistent messages carry text or tool changes, effort-only messages carry empty content and `output_config`, and turn-scoped messages carry text with `clear_at` but no cache breakpoint. Consecutive messages are validated as one run, matching the API.
 - **A value outside an API vocabulary cannot be named.** Every closed set of wire strings is an enum that serializes to its own string, so there is no `&'static str` field to put an unknown value in. A month is one of twelve variants, not a `u8` documented as 1–12; a temperature is a newtype, not an `f32` documented as 0–1.
@@ -29,7 +29,7 @@ per model, the four cache breakpoints, tools with their search and validation
 flags, `tool_choice`, stop sequences, `service_tier`, `metadata`, structured
 output, images, documents, search results, and mid-conversation system messages
 including persistent tool additions/removals, per-message effort, and turn-scoped
-reminders. Opus 5.5, Sonnet 5.5, Haiku 5.5 and both Fable models expose progress-update display, and every enabled
+reminders. Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Haiku 5.5 and all three Fable models expose progress-update display, and every enabled
 thinking model exposes preserved-thinking binding controls, with each required
 beta header inferred from the body. On the
 way in: every documented event and delta kind, content blocks, citations, refusal
@@ -42,12 +42,13 @@ and replay. The others (web fetch, code execution, computer and browser use, MCP
 toolsets, and web search run from code execution) are not yet declarable; their
 blocks decode as `Unmodeled` rather than failing.
 
-Not covered yet, measured against the API on 2026-11-18: the request parameters
+Not covered yet, measured against the API on 2026-12-22: the request parameters
 `speed` (fast mode, which also needs a beta header), `inference_geo`,
-`container`, `context_management` and the top-level automatic `cache_control`;
-and the models Opus 4.7, Opus 4.6, Opus 4.5 and Sonnet 4.5, which the API serves.
-Mythos is not listed for the key the crate is measured with, so it is not modeled
-either.
+`container`, `context_management`, the top-level automatic `cache_control`,
+beta `thinking.display: "titles"` (`thinking-display-titles-2026-12-01`),
+`thinking-token-count-2026-05-13`, and async tools; and the older models
+Opus 4.7, Opus 4.6, and Opus 4.5, which the API still serves. Mythos is not
+listed for the key the crate is measured with, so it is not modeled either.
 
 ## Sending a request
 

@@ -5,11 +5,12 @@
 //! is its own type: a parameter Sonnet 4.6 rejects does not exist on `Sonnet4_6`,
 //! and the compiler refuses the request the API would have refused.
 //!
-//! The differences are not cosmetic. Thinking is always on for Opus 5.5,
-//! Fable 5.2, Fable 5.1, and Fable 5 and has no off state; Opus 5.5, Sonnet 5.5,
-//! Fable 5.2 and Fable 5.1 refuse forced tool choice. On Opus 4.8, "off" is an *omitted*
-//! `thinking` field; on Opus 5 and Sonnet 5 an omitted field means thinking stays
-//! *on*, so off must be stated, and Sonnet 5.5 states it as `between_tools`.
+//! The differences are not cosmetic. Thinking is always on for Opus 5.6,
+//! Sonnet 5.6, Opus 5.5, Fable 5.2, Fable 5.1, and Fable 5 and has no off
+//! state; Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Fable 5.2 and Fable 5.1
+//! refuse forced tool choice. On Opus 4.8, "off" is an *omitted* `thinking`
+//! field; on Opus 5 and Sonnet 5 an omitted field means thinking stays *on*, so
+//! off must be stated, and Sonnet 5.5 states it as `between_tools`.
 //! Where the accepted effort range depends on whether thinking is on, effort
 //! lives inside the thinking state, as in [`Opus5Thinking`]. Mutually exclusive
 //! settings are sum types, never two optional fields a caller must keep in sync,
@@ -21,8 +22,8 @@
 
 #![allow(non_camel_case_types)]
 
+use crate::ThinkingDisplay;
 use crate::values::api_enum;
-use crate::{ThinkingDisplay, ThinkingDisplayWithUpdates};
 
 // ── Temperature ──────────────────────────────────────────────────────────────
 
@@ -89,7 +90,9 @@ pub enum ModelId {
     Fable5_1,
     /// `claude-fable-5`, the prior frontier tier.
     Fable5,
-    /// `claude-opus-5-5`, the current Opus tier.
+    /// `claude-opus-5-6`, the current Opus tier.
+    Opus5_6,
+    /// `claude-opus-5-5`, the prior Opus tier.
     Opus5_5,
     /// `claude-opus-5`, the prior Opus tier.
     Opus5,
@@ -97,7 +100,9 @@ pub enum ModelId {
     Opus4_8,
     /// `claude-haiku-5-5`, the current small tier.
     Haiku5_5,
-    /// `claude-sonnet-5-5`, the current Sonnet tier.
+    /// `claude-sonnet-5-6`, the current Sonnet tier.
+    Sonnet5_6,
+    /// `claude-sonnet-5-5`, the prior Sonnet tier.
     Sonnet5_5,
     /// `claude-sonnet-5`, the prior Sonnet tier.
     Sonnet5,
@@ -110,9 +115,9 @@ pub enum ModelId {
 /// Standard list price per million tokens (MTok), in US cents (e.g. 500 = $5.00).
 ///
 /// Cache reads are explicit because the rate is not one fraction of the base input
-/// price: Fable 5.2 and Fable 5.1 read at 2.5% of it ($0.20 and $0.25), Opus 5.5
-/// and Sonnet 5.5 at 5% ($0.20 and $0.10), and the other modeled models at the
-/// usual 10%. Batch,
+/// price: Fable 5.2 and Fable 5.1 read at 2.5% of it ($0.20 and $0.25), Opus 5.6,
+/// Opus 5.5, Sonnet 5.6, and Sonnet 5.5 at 5% ($0.20 and $0.10), and the other
+/// modeled models at the usual 10%. Batch,
 /// cache-write, promotional, and per-platform rates are not represented. A model
 /// priced by prompt length has one `Pricing` per length tier; see
 /// [`ModelId::price_per_mtok_for_prompt`].
@@ -225,10 +230,12 @@ impl ModelId {
             ModelId::Fable5_2 => "claude-fable-5-2",
             ModelId::Fable5_1 => "claude-fable-5-1",
             ModelId::Fable5 => "claude-fable-5",
+            ModelId::Opus5_6 => "claude-opus-5-6",
             ModelId::Opus5_5 => "claude-opus-5-5",
             ModelId::Opus5 => "claude-opus-5",
             ModelId::Opus4_8 => "claude-opus-4-8",
             ModelId::Haiku5_5 => "claude-haiku-5-5",
+            ModelId::Sonnet5_6 => "claude-sonnet-5-6",
             ModelId::Sonnet5_5 => "claude-sonnet-5-5",
             ModelId::Sonnet5 => "claude-sonnet-5",
             ModelId::Sonnet4_6 => "claude-sonnet-4-6",
@@ -245,9 +252,9 @@ impl ModelId {
     pub fn min_cacheable_prefix_tokens(self) -> u32 {
         match self {
             ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 512,
-            ModelId::Opus5_5 | ModelId::Opus5 => 512,
+            ModelId::Opus5_6 | ModelId::Opus5_5 | ModelId::Opus5 => 512,
             ModelId::Opus4_8 => 1_024,
-            ModelId::Sonnet5_5 | ModelId::Haiku5_5 => 512,
+            ModelId::Sonnet5_6 | ModelId::Sonnet5_5 | ModelId::Haiku5_5 => 512,
             ModelId::Sonnet5 => 1_024,
             ModelId::Sonnet4_6 => 1_024,
             ModelId::Haiku4_5 => 4_096,
@@ -258,9 +265,9 @@ impl ModelId {
     pub fn context_window_tokens(self) -> u32 {
         match self {
             ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 1_000_000,
-            ModelId::Opus5_5 | ModelId::Opus5 => 1_000_000,
+            ModelId::Opus5_6 | ModelId::Opus5_5 | ModelId::Opus5 => 1_000_000,
             ModelId::Opus4_8 => 1_000_000,
-            ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 1_000_000,
+            ModelId::Sonnet5_6 | ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 1_000_000,
             ModelId::Sonnet4_6 => 1_000_000,
             ModelId::Haiku4_5 => 200_000,
         }
@@ -269,8 +276,9 @@ impl ModelId {
     /// Whether this model accepts a `{"role": "system"}` entry inside `messages`.
     ///
     /// A closed list, not a tier rule: the feature is documented as available on
-    /// Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Opus 5.5, Opus 5, Opus 4.8,
-    /// Sonnet 5.5, Haiku 5.5, and *not* on Sonnet 5, where the documentation says to use the top-level
+    /// Fable 5.2, Fable 5.1, Fable 5, Mythos 5.2, Mythos 5.1, Mythos 5, Opus 5.6,
+    /// Opus 5.5, Opus 5, Opus 4.8, Sonnet 5.6, Sonnet 5.5, Haiku 5.5, and *not*
+    /// on Sonnet 5, where the documentation says to use the top-level
     /// `system` field instead. Every model the list omits is therefore `false`
     /// here, so adding a model states its answer rather than inheriting a guess.
     ///
@@ -288,9 +296,11 @@ impl ModelId {
             ModelId::Fable5_2
             | ModelId::Fable5_1
             | ModelId::Fable5
+            | ModelId::Opus5_6
             | ModelId::Opus5_5
             | ModelId::Opus5
             | ModelId::Opus4_8
+            | ModelId::Sonnet5_6
             | ModelId::Sonnet5_5
             | ModelId::Haiku5_5 => true,
             ModelId::Sonnet5 | ModelId::Sonnet4_6 | ModelId::Haiku4_5 => false,
@@ -299,15 +309,18 @@ impl ModelId {
 
     /// Whether this model accepts an effort-only system message.
     ///
-    /// The beta is a closed model list: Fable 5.1, Mythos 5.1, Opus 5.5, Opus 5,
-    /// Sonnet 5.5, and Haiku 5.5. Mythos is not modeled by this crate.
+    /// The beta is a closed model list: Fable 5.2, Fable 5.1, Mythos 5.2,
+    /// Mythos 5.1, Opus 5.6, Opus 5.5, Opus 5, Sonnet 5.6, Sonnet 5.5, and
+    /// Haiku 5.5. Mythos is not modeled by this crate.
     pub fn accepts_per_message_effort(self) -> bool {
         matches!(
             self,
             ModelId::Fable5_2
                 | ModelId::Fable5_1
+                | ModelId::Opus5_6
                 | ModelId::Opus5_5
                 | ModelId::Opus5
+                | ModelId::Sonnet5_6
                 | ModelId::Sonnet5_5
                 | ModelId::Haiku5_5
         )
@@ -315,12 +328,20 @@ impl ModelId {
 
     /// Whether this model accepts `tool_choice` values that force a call.
     ///
-    /// Opus 5.5, Sonnet 5.5 and Fable 5.1 reject both `any` and a named
-    /// `tool`, answering `tool_choice: type "tool" and "any" are not supported
-    /// for this model`. Every other model carried here accepts the full
-    /// tool-choice vocabulary.
+    /// Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Fable 5.2 and Fable 5.1
+    /// reject both `any` and a named `tool`, answering `tool_choice: type "tool"
+    /// and "any" are not supported for this model`. Every other model carried
+    /// here accepts the full tool-choice vocabulary.
     pub fn accepts_forced_tool_choice(self) -> bool {
-        !matches!(self, ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Opus5_5 | ModelId::Sonnet5_5)
+        !matches!(
+            self,
+            ModelId::Fable5_2
+                | ModelId::Fable5_1
+                | ModelId::Opus5_6
+                | ModelId::Opus5_5
+                | ModelId::Sonnet5_6
+                | ModelId::Sonnet5_5
+        )
     }
 
     /// Whether this model continues an assistant turn left open at the end of
@@ -329,8 +350,9 @@ impl ModelId {
     /// Every model carried here but Haiku 4.5 answers a conversation that ends
     /// with an assistant turn with `This model does not support assistant message
     /// prefill. The conversation must end with a user message.` Measured
-    /// first-party on 2026-10-13 for each model. [`crate::request::Request::new`]
-    /// refuses such a conversation on a model that answers `false`; see
+    /// first-party on 2026-10-13 for earlier models and 2026-12-22 for 5.6.
+    /// [`crate::request::Request::new`] refuses such a conversation on a model
+    /// that answers `false`; see
     /// [`crate::request::RequestError::PrefillUnsupported`].
     pub fn accepts_prefill(self) -> bool {
         matches!(self, ModelId::Haiku4_5)
@@ -343,9 +365,9 @@ impl ModelId {
     pub fn max_output_tokens(self) -> u32 {
         match self {
             ModelId::Fable5_2 | ModelId::Fable5_1 | ModelId::Fable5 => 128_000,
-            ModelId::Opus5_5 | ModelId::Opus5 => 128_000,
+            ModelId::Opus5_6 | ModelId::Opus5_5 | ModelId::Opus5 => 128_000,
             ModelId::Opus4_8 => 128_000,
-            ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 128_000,
+            ModelId::Sonnet5_6 | ModelId::Sonnet5_5 | ModelId::Sonnet5 | ModelId::Haiku5_5 => 128_000,
             ModelId::Sonnet4_6 => 128_000,
             ModelId::Haiku4_5 => 64_000,
         }
@@ -357,6 +379,7 @@ impl ModelId {
         let (year, month) = match self {
             ModelId::Fable5_2 | ModelId::Fable5_1 => (2026, Month::June),
             ModelId::Fable5 => (2026, Month::January),
+            ModelId::Opus5_6 | ModelId::Sonnet5_6 => (2026, Month::October),
             ModelId::Opus5_5 => (2026, Month::June),
             ModelId::Opus5 => (2026, Month::May),
             ModelId::Opus4_8 => (2026, Month::January),
@@ -373,6 +396,7 @@ impl ModelId {
         let (year, month) = match self {
             ModelId::Fable5_2 | ModelId::Fable5_1 => (2026, Month::June),
             ModelId::Fable5 => (2026, Month::January),
+            ModelId::Opus5_6 | ModelId::Sonnet5_6 => (2026, Month::October),
             ModelId::Opus5_5 => (2026, Month::June),
             ModelId::Opus5 => (2026, Month::May),
             ModelId::Opus4_8 => (2026, Month::January),
@@ -392,9 +416,9 @@ impl ModelId {
             ModelId::Fable5_2 => (800, 20, 4_000),
             ModelId::Fable5_1 => (1_000, 25, 5_000),
             ModelId::Fable5 => (1_000, 100, 5_000),
-            ModelId::Opus5_5 => (400, 20, 2_000),
+            ModelId::Opus5_6 | ModelId::Opus5_5 => (400, 20, 2_000),
             ModelId::Opus5 | ModelId::Opus4_8 => (500, 50, 2_500),
-            ModelId::Sonnet5_5 => (200, 10, 1_000),
+            ModelId::Sonnet5_6 | ModelId::Sonnet5_5 => (200, 10, 1_000),
             ModelId::Sonnet5 => (200, 20, 1_000),
             ModelId::Sonnet4_6 => (300, 30, 1_500),
             ModelId::Haiku5_5 => (10, 1, 50),
@@ -448,6 +472,8 @@ impl ModelId {
 
 /// A Claude model plus its per-call parameters.
 pub enum Model {
+    /// Opus 5.6 and its parameters.
+    Opus5_6(Opus5_6),
     /// Opus 5.5 and its parameters.
     Opus5_5(Opus5_5),
     /// Fable 5.2 and its parameters.
@@ -462,6 +488,8 @@ pub enum Model {
     Opus4_8(Opus4_8),
     /// Haiku 5.5 and its parameters.
     Haiku5_5(Haiku5_5),
+    /// Sonnet 5.6 and its parameters.
+    Sonnet5_6(Sonnet5_6),
     /// Sonnet 5.5 and its parameters.
     Sonnet5_5(Sonnet5_5),
     /// Sonnet 5 and its parameters.
@@ -476,6 +504,7 @@ impl Model {
     /// Identity without per-call parameters.
     pub fn id(&self) -> ModelId {
         match self {
+            Model::Opus5_6(_) => ModelId::Opus5_6,
             Model::Opus5_5(_) => ModelId::Opus5_5,
             Model::Fable5_2(_) => ModelId::Fable5_2,
             Model::Fable5_1(_) => ModelId::Fable5_1,
@@ -483,6 +512,7 @@ impl Model {
             Model::Opus5(_) => ModelId::Opus5,
             Model::Opus4_8(_) => ModelId::Opus4_8,
             Model::Haiku5_5(_) => ModelId::Haiku5_5,
+            Model::Sonnet5_6(_) => ModelId::Sonnet5_6,
             Model::Sonnet5_5(_) => ModelId::Sonnet5_5,
             Model::Sonnet5(_) => ModelId::Sonnet5,
             Model::Sonnet4_6(_) => ModelId::Sonnet4_6,
@@ -503,6 +533,10 @@ impl Model {
 
     /// Default params for each model. Chain `.with_*` on the returned struct,
     /// then pass to `Request::new` (which accepts `impl Into<Model>`).
+    /// Opus 5.6 with its default parameters.
+    pub fn opus_5_6() -> Opus5_6 {
+        Opus5_6::default()
+    }
     /// Opus 5.5 with its default parameters.
     pub fn opus_5_5() -> Opus5_5 {
         Opus5_5::default()
@@ -531,6 +565,10 @@ impl Model {
     pub fn haiku_5_5() -> Haiku5_5 {
         Haiku5_5::default()
     }
+    /// Sonnet 5.6 with its default parameters.
+    pub fn sonnet_5_6() -> Sonnet5_6 {
+        Sonnet5_6::default()
+    }
     /// Sonnet 5.5 with its default parameters.
     pub fn sonnet_5_5() -> Sonnet5_5 {
         Sonnet5_5::default()
@@ -549,6 +587,11 @@ impl Model {
     }
 }
 
+impl From<Opus5_6> for Model {
+    fn from(p: Opus5_6) -> Self {
+        Model::Opus5_6(p)
+    }
+}
 impl From<Opus5_5> for Model {
     fn from(p: Opus5_5) -> Self {
         Model::Opus5_5(p)
@@ -584,6 +627,11 @@ impl From<Haiku5_5> for Model {
         Model::Haiku5_5(p)
     }
 }
+impl From<Sonnet5_6> for Model {
+    fn from(p: Sonnet5_6) -> Self {
+        Model::Sonnet5_6(p)
+    }
+}
 impl From<Sonnet5_5> for Model {
     fn from(p: Sonnet5_5) -> Self {
         Model::Sonnet5_5(p)
@@ -605,79 +653,20 @@ impl From<Haiku4_5> for Model {
     }
 }
 
+// ── Opus 5.6 ────────────────────────────────────────────────────────────────
+
+mod opus_5_6;
+pub use opus_5_6::{Opus5_6, Opus5_6Effort};
+
 // ── Opus 5.5 ────────────────────────────────────────────────────────────────
 
 mod opus_5_5;
 pub use opus_5_5::{Opus5_5, Opus5_5Effort};
 
-// ── Fable 5.2 and Fable 5.1 ──────────────────────────────────────────────────
+// ── Fable 5.2, Fable 5.1, and Fable 5 ───────────────────────────────────────
 
 mod fable;
-pub use fable::{Fable5_1, Fable5_1Effort, Fable5_2, Fable5_2Effort};
-
-// ── Fable 5 ──────────────────────────────────────────────────────────────────
-// Frontier tier. No sampling (temperature/top_p/top_k rejected). Thinking is
-// always on: `{type: "disabled"}` and legacy `{type: "enabled", budget_tokens}`
-// both 400, so unlike Opus 4.8 there is no "off" state — the only knob is
-// `display`. Depth is controlled by `output_config.effort` (low..=max, incl.
-// xhigh). `display` defaults to `Omitted` (blocks stream, text empty).
-
-/// Fable 5's per-call parameters.
-///
-/// Thinking is always on: both `{type: "disabled"}` and the legacy fixed-budget
-/// form are refused, so unlike Opus 4.8 there is no off state to express. Depth is
-/// [`Fable5Effort`]; visibility is `display`.
-pub struct Fable5 {
-    /// Whether reasoning text is sent back. `Omitted` by default.
-    pub display: ThinkingDisplayWithUpdates,
-    /// How much thinking to spend.
-    pub effort: Fable5Effort,
-}
-
-impl Default for Fable5 {
-    fn default() -> Self {
-        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Fable5Effort::High }
-    }
-}
-
-impl Fable5 {
-    /// The default parameters.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Sets how much thinking to spend.
-    pub fn with_effort(mut self, effort: Fable5Effort) -> Self {
-        self.effort = effort;
-        self
-    }
-
-    /// Set the thinking summary visibility. Thinking can't be turned off on
-    /// Fable 5; pass `Summarized` for visible reasoning text, `Omitted` (default)
-    /// for empty thinking blocks.
-    pub fn with_display(mut self, display: ThinkingDisplayWithUpdates) -> Self {
-        self.display = display;
-        self
-    }
-}
-
-api_enum! {
-    /// How much thinking Fable 5 spends, as `output_config.effort`. The full
-    /// Opus-tier range: thinking cannot be turned off on this model, so effort is
-    /// the only depth control it has.
-    Fable5Effort {
-        /// The least thinking.
-        Low => "low",
-        /// Between `low` and `high`.
-        Medium => "medium",
-        /// The documented default.
-        High => "high",
-        /// Above `high`. Opus-tier and Fable only; Sonnet 4.6 rejects it.
-        Xhigh => "xhigh",
-        /// The most thinking.
-        Max => "max",
-    }
-}
+pub use fable::{Fable5, Fable5_1, Fable5_1Effort, Fable5_2, Fable5_2Effort, Fable5Effort};
 
 // ── Opus 5 ───────────────────────────────────────────────────────────────────
 
@@ -764,6 +753,11 @@ api_enum! {
 
 mod haiku_5_5;
 pub use haiku_5_5::{Haiku5_5, Haiku5_5Effort, Haiku5_5Thinking, Haiku5_5ThinkingOffEffort};
+
+// ── Sonnet 5.6 ───────────────────────────────────────────────────────────────
+
+mod sonnet_5_6;
+pub use sonnet_5_6::{Sonnet5_6, Sonnet5_6Effort};
 
 // ── Sonnet 5.5 ───────────────────────────────────────────────────────────────
 

@@ -41,12 +41,15 @@ enum ConfigurationLevel {
 /// and Haiku 5.5, measured on 2026-09-29 and 2026-10-11: their effort renders
 /// after every cacheable position, while switching between adaptive and
 /// `between_tools` (Sonnet 5.5) or `disabled` (Haiku 5.5) misses all three.
-/// Opus 5.5 and Fable 5.1 have one thinking mode, so its level is unobservable
-/// and taken to be their effort's.
+/// Opus 5.6, Sonnet 5.6 (measured 2026-12-22), Opus 5.5, Fable 5.2, and
+/// Fable 5.1 have one thinking mode, so its level is unobservable and taken to
+/// be their effort's.
 fn configuration_levels(model: ModelId) -> (ConfigurationLevel, ConfigurationLevel) {
     use ConfigurationLevel::{AfterPrefix, BeforeMessages, BeforeTools};
     match model {
-        ModelId::Opus5_5 | ModelId::Fable5_2 | ModelId::Fable5_1 => (AfterPrefix, AfterPrefix),
+        ModelId::Opus5_6 | ModelId::Sonnet5_6 | ModelId::Opus5_5 | ModelId::Fable5_2 | ModelId::Fable5_1 => {
+            (AfterPrefix, AfterPrefix)
+        }
         ModelId::Sonnet5_5 | ModelId::Haiku5_5 => (BeforeTools, AfterPrefix),
         ModelId::Haiku4_5 => (BeforeMessages, BeforeMessages),
         ModelId::Fable5 | ModelId::Opus5 | ModelId::Opus4_8 | ModelId::Sonnet5 | ModelId::Sonnet4_6 => {
