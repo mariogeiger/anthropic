@@ -1,8 +1,8 @@
 //! Claude Fable 5.2, Fable 5.1, and Fable 5 parameters and their always-on
 //! thinking controls.
 
-use crate::ThinkingDisplayWithUpdates;
 use crate::values::api_enum;
+use crate::{Speed, ThinkingDisplayWithUpdates};
 
 /// Fable 5.2's per-call parameters.
 ///
@@ -22,17 +22,19 @@ pub struct Fable5_2 {
     pub display: ThinkingDisplayWithUpdates,
     /// How much work the model spends over the complete supported range.
     pub effort: Fable5_2Effort,
+    /// How fast it answers.
+    pub speed: Speed,
 }
 
 impl Default for Fable5_2 {
     fn default() -> Self {
-        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Fable5Effort::High }
+        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Fable5Effort::High, speed: Speed::Standard }
     }
 }
 
 impl Fable5_2 {
     /// The documented defaults: adaptive thinking, no returned thinking text,
-    /// and high effort.
+    /// high effort, and standard speed.
     pub fn new() -> Self {
         Self::default()
     }
@@ -46,6 +48,12 @@ impl Fable5_2 {
     /// Chooses whether summaries, progress updates, or no thinking text returns.
     pub fn with_display(mut self, display: ThinkingDisplayWithUpdates) -> Self {
         self.display = display;
+        self
+    }
+
+    /// Chooses how fast it answers.
+    pub fn with_speed(mut self, speed: Speed) -> Self {
+        self.speed = speed;
         self
     }
 }

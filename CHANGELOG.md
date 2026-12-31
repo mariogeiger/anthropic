@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.23.0
+
+- Fast mode: `Speed` (`standard`, `fast`), set with `with_speed` on the models
+  that have it on the Claude API, `Fable5_2`, `Opus5_5` and `Opus5`. The body says
+  `"speed": "fast"` only where it was asked for, so every other request is byte
+  for byte what it was. On Opus 5, where it is a research preview,
+  `required_beta_features` names the new `BetaFeature::FastMode`
+  (`fast-mode-2026-02-01`); the other two need no header. Opus 5.6 has fast mode
+  on Google Cloud only, so its type has no speed.
+- `ModelId::fast_price_per_mtok` gives its list prices, twice the standard ones:
+  $16, $0.40 and $80 per MTok of input, cache read and output for Fable 5.2, $8,
+  $0.40 and $40 for Opus 5.5, $10, $1 and $50 for Opus 5.
+- `Usage::speed` says at which speed a request ran.
+- `PromptCache` keeps the system prompt and the messages of the two speeds apart,
+  as the documentation says; only the tools are read across them. The keys of
+  requests at the standard speed are unchanged.
+
+All of it is taken from the documentation of 2026-12-31 and none of it was
+measured.
+
+### Breaking: `Fable5_2`, `Opus5_5` and `Opus5` have a `speed` field
+
+**Migration.** A struct literal that names every field of one of them adds
+`speed: Speed::Standard`, or ends with `..Default::default()`. An exhaustive
+pattern adds `speed` or `..`. Code that starts from `Model::opus_5_5()` and the
+like changes nothing. `Usage` gains a field too, which concerns only a literal
+that names them all.
+
 ## 0.22.0
 
 - Claude Opus 5.6 and Claude Sonnet 5.6 are now first-class models:

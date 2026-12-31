@@ -122,16 +122,20 @@ api_enum! {
         ThinkingBindingControls => "thinking-binding-controls-2026-08-01",
         /// System instructions that clear after the next user message.
         MidConversationSystemClearAt => "mid-conversation-system-clear-at-2026-08-21",
+        /// Fast mode, on the one model where it is still a research preview:
+        /// Opus 5. The models that have it for everyone take no header.
+        FastMode => "fast-mode-2026-02-01",
     }
 }
 
 impl BetaFeature {
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::MidConversationOutputConfig,
         Self::MidConversationToolChanges,
         Self::ThinkingDisplayUpdates,
         Self::ThinkingBindingControls,
         Self::MidConversationSystemClearAt,
+        Self::FastMode,
     ];
 }
 
@@ -375,6 +379,23 @@ api_enum! {
         Priority => "priority",
         /// The Message Batches API.
         Batch => "batch",
+    }
+}
+
+api_enum! {
+    roundtrip
+    /// How fast the answer is generated: what a request asks for, and what
+    /// `usage.speed` says it got.
+    ///
+    /// The same model either way, at a higher price; see
+    /// [`crate::model::ModelId::fast_price_per_mtok`]. Requests at different
+    /// speeds do not share the cache of their system prompt and messages.
+    Speed {
+        /// The speed of a request that asks for none.
+        Standard => "standard",
+        /// Up to 2.5 times as many output tokens per second. The first one comes
+        /// no sooner.
+        Fast => "fast",
     }
 }
 

@@ -13,15 +13,15 @@
 //! Serialization is explicit: what a request value says is what the model sees.
 //! There is no omit-if-default, and scalar parameters with a documented
 //! server-side default are emitted anyway, so a change to the provider's
-//! defaults cannot quietly change behavior. The two exceptions are transport
-//! rather than content — `stream`, which the model never sees, and
+//! defaults cannot quietly change behavior. The three exceptions are transport
+//! rather than content — `stream` and `speed`, which the model never sees, and
 //! `tool_choice`, whose absence must stay byte-identical to a request that never
 //! mentioned it or the message cache key moves.
 
 use crate::context::{Context, Message, SystemPrompt, ToolDefinition};
 use crate::system::PerMessageEffort;
 use crate::tool_choice::ToolChoice;
-use crate::values::{BetaFeature, OutputFormatType, ServiceTier, ThinkingDisplayWithUpdates, ThinkingType};
+use crate::values::{BetaFeature, OutputFormatType, ServiceTier, Speed, ThinkingDisplayWithUpdates, ThinkingType};
 use serde::Serialize;
 
 // The model types were part of this module before they outgrew it. Named
@@ -588,8 +588,20 @@ impl<'a> Request<'a> {
                 display_with_updates(&self.model) == Some(ThinkingDisplayWithUpdates::Updates)
             }
             BetaFeature::ThinkingBindingControls => self.prefix_mismatch_behavior.is_some(),
+            BetaFeature::FastMode => matches!(self.model, Model::Opus5(Opus5 { speed: Speed::Fast, .. })),
             _ => false,
         }
+    }
+}
+
+/// How fast a model was asked to answer; one without a fast mode has only the
+/// standard speed.
+fn speed(model: &Model) -> Speed {
+    match model {
+        Model::Opus5_5(Opus5_5 { speed, .. })
+        | Model::Fable5_2(Fable5_2 { speed, .. })
+        | Model::Opus5(Opus5 { speed, .. }) => *speed,
+        _ => Speed::Standard,
     }
 }
 
@@ -616,7 +628,7 @@ fn display_with_updates(model: &Model) -> Option<ThinkingDisplayWithUpdates> {
 /// level every effort message must restate.
 fn thinking_off_effort(model: &Model) -> Option<PerMessageEffort> {
     match model {
-        Model::Opus5(Opus5 { thinking: Opus5Thinking::Disabled { effort } }) => Some(match effort {
+        Model::Opus5(Opus5 { thinking: Opus5Thinking::Disabled { effort }, .. }) => Some(match effort {
             Opus5ThinkingOffEffort::Low => PerMessageEffort::Low,
             Opus5ThinkingOffEffort::Medium => PerMessageEffort::Medium,
             Opus5ThinkingOffEffort::High => PerMessageEffort::High,
@@ -749,6 +761,11 @@ struct RequestWire<'a> {
     // outside the rule that the body is a complete record of what the model sees.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     stream: bool,
+    // Emitted only when fast mode was asked for, for the same reason: the model
+    // sees the same prompt and answers it alike. Naming the standard speed would
+    // only add a field that a platform without fast mode may refuse.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    speed: Option<Speed>,
     #[serde(skip_serializing_if = "Option::is_none")]
     temperature: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -875,6 +892,7 @@ impl Serialize for Request<'_> {
             model: self.model.api_id(),
             max_tokens: self.max_tokens,
             stream: self.stream,
+            speed: Some(speed(&self.model)).filter(|speed| *speed == Speed::Fast),
             temperature,
             thinking,
             output_config,
@@ -919,3 +937,7 @@ mod tests;
 #[cfg(test)]
 #[path = "request/tests_5_6.rs"]
 mod tests_5_6;
+
+#[cfg(test)]
+#[path = "request/tests_speed.rs"]
+mod tests_speed;

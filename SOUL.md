@@ -92,8 +92,8 @@ happened to equal the default". Types describe what the model *sees*, not which
 JSON fields appear on the wire; where the wire offers several shapes for one
 runtime concept, the type models the concept and the serializer picks the shape.
 
-Two deliberate exceptions, both transport rather than content: `stream`, which
-the model never sees, and `tool_choice`, whose absence must stay byte-identical
+Three deliberate exceptions, all transport rather than content: `stream` and
+`speed`, which the model never sees, and `tool_choice`, whose absence must stay byte-identical
 to a request that never mentioned it or the message cache key moves.
 
 ### An invariant is held by the type, or it is not held

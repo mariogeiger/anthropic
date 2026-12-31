@@ -14,7 +14,7 @@
 
 use serde::{Deserialize, Deserializer};
 
-use crate::values::ServedTier;
+use crate::values::{ServedTier, Speed};
 
 /// `service_tier` as the API sends it: a string this crate may not know.
 ///
@@ -23,6 +23,12 @@ use crate::values::ServedTier;
 /// counts beside it are perfectly good, and Anthropic may add a tier.
 fn deserialize_served_tier<'de, D: Deserializer<'de>>(d: D) -> Result<Option<ServedTier>, D::Error> {
     Ok(Option::<String>::deserialize(d)?.as_deref().and_then(ServedTier::from_str))
+}
+
+/// `speed` as the API sends it, an unrecognized one read as absent for the same
+/// reason as an unrecognized tier.
+fn deserialize_speed<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Speed>, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.as_deref().and_then(Speed::from_str))
 }
 
 /// A counter or object sent as `null`, read as the default it stands for.
@@ -118,6 +124,11 @@ pub struct Usage {
     /// [`crate::values::ServedTier`].
     #[serde(deserialize_with = "deserialize_served_tier")]
     pub service_tier: Option<ServedTier>,
+    /// The speed the request ran at, which is the one it is billed at.
+    ///
+    /// `None` where the API did not say.
+    #[serde(deserialize_with = "deserialize_speed")]
+    pub speed: Option<Speed>,
 }
 
 /// The breakdown of generated tokens.
@@ -209,10 +220,12 @@ impl Usage {
         self.output_tokens_details.thinking_tokens =
             self.output_tokens_details.thinking_tokens.max(other.output_tokens_details.thinking_tokens);
         self.server_tool_use.merge_cumulative(other.server_tool_use);
-        // Not a counter, so not a maximum: the tier a frame names is a fact about
-        // the request, and every frame that names one names the same one. A frame
-        // that omits it must not erase it, which is what keeping the first does.
+        // Not counters, so not maxima: the tier and the speed a frame names are
+        // facts about the request, and every frame that names one names the same
+        // one. A frame that omits it must not erase it, which is what keeping the
+        // first does.
         self.service_tier = self.service_tier.or(other.service_tier);
+        self.speed = self.speed.or(other.speed);
     }
 }
 
@@ -351,6 +364,19 @@ mod tests {
         assert_eq!(usage.output_tokens, 7);
         let absent: Usage = serde_json::from_value(json!({"service_tier": null})).unwrap();
         assert_eq!(absent.service_tier, None);
+    }
+
+    /// The speed is named in the usage of a request that had a choice of one, and
+    /// a frame that omits it does not erase it.
+    #[test]
+    fn the_speed_a_request_ran_at_is_read_and_kept() {
+        let mut usage: Usage = serde_json::from_value(json!({"input_tokens": 8, "speed": "fast"})).unwrap();
+        assert_eq!(usage.speed, Some(Speed::Fast));
+        usage.merge_cumulative(&serde_json::from_value(json!({"output_tokens": 12})).unwrap());
+        assert_eq!(usage.speed, Some(Speed::Fast));
+        for unsaid in [json!({}), json!({"speed": null}), json!({"speed": "some_new_speed"})] {
+            assert_eq!(serde_json::from_value::<Usage>(unsaid).unwrap().speed, None);
+        }
     }
 
     /// Server tool calls are billed per call, so they merge like the counters they

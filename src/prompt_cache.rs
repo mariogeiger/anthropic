@@ -221,8 +221,8 @@ struct Entry {
 ///   the exact prefix ending at one position — one tool, one system block, or
 ///   one message block. Changing anything at or before a position changes its
 ///   prefix. Some settings render as a whole level: enabling citations moves the
-///   system prompt and everything after it, and forcing a tool call moves the
-///   messages. Where the thinking configuration and effort render is per model.
+///   system prompt and everything after it, as asking for another speed does, and
+///   forcing a tool call moves the messages. Where the thinking configuration and effort render is per model.
 ///   Whether an image is present renders nowhere, and which tool is forced and
 ///   how thinking is displayed render after every cacheable position, so none of
 ///   them moves anything. Deferred tools are not in the prompt.

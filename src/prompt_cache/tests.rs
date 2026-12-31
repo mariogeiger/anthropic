@@ -3,7 +3,6 @@ use std::time::Duration;
 use serde_json::json;
 
 use super::*;
-use crate::ThinkingDisplayWithUpdates;
 use crate::block::{ContentBlock, ImageSource};
 use crate::context::{CacheSlot, Context, Opening, Tool};
 use crate::request::Request;
@@ -11,6 +10,7 @@ use crate::request::{
     Model, Opus5_5, Opus5_5Effort, Sonnet5, Sonnet5_5BetweenToolsEffort, Sonnet5_5Effort, Sonnet5Effort,
 };
 use crate::tool_choice::ToolChoice;
+use crate::{Speed, ThinkingDisplayWithUpdates};
 
 const T0: Duration = Duration::ZERO;
 
@@ -321,6 +321,27 @@ fn effort_renders_where_the_model_renders_it() {
     cache.serve(&CacheKeys::of(&Request::new(&context, low, 1).unwrap()), T0, &sizes).unwrap();
     let served = cache.serve(&CacheKeys::of(&Request::new(&context, high, 1).unwrap()), secs(1), &sizes).unwrap();
     assert_eq!(served.read, None);
+}
+
+/// Documented rather than measured: "Switching between `speed: "fast"` and
+/// standard speed invalidates system and message caches", and not the tools'.
+#[test]
+fn another_speed_reads_only_the_tools() {
+    let mut context = Context::new(Opening::cached_instruction("system", CacheSlot::S1, CacheTtl::OneHour))
+        .with_tools_cached(CacheSlot::S0, vec![Tool::new("t", json!({}))], CacheTtl::OneHour)
+        .unwrap();
+    context.push_user_text("first");
+    context.roll_cache(CacheSlot::S2, CacheTtl::OneHour).unwrap();
+    let sizes = tokens(&[1100, 2100, 3100], 3104);
+    let at = |speed| CacheKeys::of(&Request::new(&context, Model::opus_5_5().with_speed(speed), 1).unwrap());
+    let mut cache = PromptCache::new();
+    cache.serve(&at(Speed::Standard), T0, &sizes).unwrap();
+    let mut read =
+        |speed, at_second| cache.serve(&at(speed), secs(at_second), &sizes).unwrap().read.map(|entry| entry.position);
+    assert_eq!(read(Speed::Fast, 1), Some(Position::Tool(0)));
+    let whole = Some(Position::Message { message: 0, block: 0 });
+    assert_eq!(read(Speed::Fast, 2), whole);
+    assert_eq!(read(Speed::Standard, 3), whole);
 }
 
 /// Sonnet 5.5 renders its effort after every cacheable position but its thinking

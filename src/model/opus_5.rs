@@ -5,8 +5,8 @@
 //! Effort belongs to the thinking state rather than beside it, because with
 //! thinking off the API accepts only `high` and below.
 
-use crate::ThinkingDisplay;
 use crate::values::api_enum;
+use crate::{Speed, ThinkingDisplay};
 
 /// Opus 5's per-call parameters.
 ///
@@ -17,6 +17,9 @@ use crate::values::api_enum;
 pub struct Opus5 {
     /// Whether the model thinks, and how much.
     pub thinking: Opus5Thinking,
+    /// How fast it answers. Fast mode is a research preview on this model, given
+    /// on request and named by [`crate::BetaFeature::FastMode`].
+    pub speed: Speed,
 }
 
 impl Default for Opus5 {
@@ -24,7 +27,10 @@ impl Default for Opus5 {
     /// effort, `high` — the runtime default the API applies when `thinking` is
     /// absent, emitted explicitly.
     fn default() -> Self {
-        Self { thinking: Opus5Thinking::Adaptive { display: ThinkingDisplay::Omitted, effort: Opus5Effort::High } }
+        Self {
+            thinking: Opus5Thinking::Adaptive { display: ThinkingDisplay::Omitted, effort: Opus5Effort::High },
+            speed: Speed::Standard,
+        }
     }
 }
 
@@ -64,6 +70,12 @@ impl Opus5 {
     /// what [`Opus5ThinkingOffEffort`] carries.
     pub fn with_thinking_off(mut self, effort: Opus5ThinkingOffEffort) -> Self {
         self.thinking = Opus5Thinking::Disabled { effort };
+        self
+    }
+
+    /// Chooses how fast it answers.
+    pub fn with_speed(mut self, speed: Speed) -> Self {
+        self.speed = speed;
         self
     }
 }

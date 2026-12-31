@@ -30,9 +30,9 @@ flags, `tool_choice`, stop sequences, `service_tier`, `metadata`, structured
 output, images, documents, search results, and mid-conversation system messages
 including persistent tool additions/removals, per-message effort, and turn-scoped
 reminders. Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Haiku 5.5 and all three Fable models expose progress-update display, and every enabled
-thinking model exposes preserved-thinking binding controls, with each required
-beta header inferred from the body. On the
-way in: every documented event and delta kind, content blocks, citations, refusal
+thinking model exposes preserved-thinking binding controls. Fable 5.2, Opus 5.5 and
+Opus 5 take a speed, fast mode or the standard one. Each required beta header is
+inferred from the body. On the way in: every documented event and delta kind, content blocks, citations, refusal
 details, input transformations, and the full usage breakdown.
 
 Not covered, deliberately: no HTTP client, and no endpoint but Messages — Batches,
@@ -43,9 +43,8 @@ toolsets, and web search run from code execution) are not yet declarable; their
 blocks decode as `Unmodeled` rather than failing.
 
 Not covered yet, measured against the API on 2026-12-22: the request parameters
-`speed` (fast mode, which also needs a beta header), `inference_geo`,
-`container`, `context_management`, the top-level automatic `cache_control`,
-beta `thinking.display: "titles"` (`thinking-display-titles-2026-12-01`),
+`inference_geo`, `container`, `context_management`, the top-level automatic
+`cache_control`, beta `thinking.display: "titles"` (`thinking-display-titles-2026-12-01`),
 `thinking-token-count-2026-05-13`, and async tools; and the older models
 Opus 4.7, Opus 4.6, and Opus 4.5, which the API still serves. Mythos is not
 listed for the key the crate is measured with, so it is not modeled either.

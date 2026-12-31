@@ -1,7 +1,7 @@
 //! Claude Opus 5.5 parameters and its always-on thinking controls.
 
-use crate::ThinkingDisplayWithUpdates;
 use crate::values::api_enum;
+use crate::{Speed, ThinkingDisplayWithUpdates};
 
 api_enum! {
     /// How much thinking Claude Opus 5.5 spends.
@@ -37,17 +37,19 @@ pub struct Opus5_5 {
     pub display: ThinkingDisplayWithUpdates,
     /// How much work the model spends over the complete supported range.
     pub effort: Opus5_5Effort,
+    /// How fast it answers.
+    pub speed: Speed,
 }
 
 impl Default for Opus5_5 {
     fn default() -> Self {
-        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Opus5_5Effort::Medium }
+        Self { display: ThinkingDisplayWithUpdates::Omitted, effort: Opus5_5Effort::Medium, speed: Speed::Standard }
     }
 }
 
 impl Opus5_5 {
     /// The documented defaults: adaptive thinking, no returned thinking text,
-    /// and medium effort.
+    /// medium effort, and standard speed.
     pub fn new() -> Self {
         Self::default()
     }
@@ -61,6 +63,12 @@ impl Opus5_5 {
     /// Chooses whether summaries, progress updates, or no thinking text returns.
     pub fn with_display(mut self, display: ThinkingDisplayWithUpdates) -> Self {
         self.display = display;
+        self
+    }
+
+    /// Chooses how fast it answers.
+    pub fn with_speed(mut self, speed: Speed) -> Self {
+        self.speed = speed;
         self
     }
 }

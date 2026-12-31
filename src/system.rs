@@ -186,7 +186,7 @@ impl SystemMessage {
                     })
             ),
             BetaFeature::MidConversationSystemClearAt => matches!(self, Self::TurnScoped(_)),
-            BetaFeature::ThinkingDisplayUpdates | BetaFeature::ThinkingBindingControls => false,
+            BetaFeature::ThinkingDisplayUpdates | BetaFeature::ThinkingBindingControls | BetaFeature::FastMode => false,
         }
     }
 }

@@ -131,7 +131,11 @@ pub(super) fn render(request: &Request<'_>) -> Vec<Cut> {
         }
     }
 
-    renderer.header(json!({ "citations": enables_citations(&body["system"]) || enables_citations(&body["messages"]) }));
+    let citations = enables_citations(&body["system"]) || enables_citations(&body["messages"]);
+    renderer.header(match &body["speed"] {
+        Value::Null => json!({ "citations": citations }),
+        speed => json!({ "citations": citations, "speed": speed }),
+    });
     match &body["system"] {
         Value::String(text) => renderer.position(Position::System(0), json!({ "type": "text", "text": text })),
         system => {
